@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salon Canlı Çeviri</title>
+<meta name="description" content="İngilizce konuşmayı canlı dinler, perdeye Türkçe altyazı yazar.">
+<!-- Sayfa yalnızca aşağıdaki iki çeviri servisine bağlanabilir; anahtar başka yere gidemez. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src wss://stt-rt.soniox.com wss://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23101312'/%3E%3Cpath d='M6 19h20M9 25h14' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{
+  --zemin:#e6eae8; --panel:#fbfcfb; --yazi:#16201d; --soluk:#56635e; --cizgi:#c6cfcb;
+  --perde:#8e1b2e; --perde-koyu:#6f1323; --iyi:#1d7a4c; --uyari:#9a5b00;
+  --font:"Atkinson Hyperlegible","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--zemin);color:var(--yazi);font:400 1rem/1.5 var(--font)}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--perde);outline-offset:2px}
+
+/* ---------- Hazırlık ekranı ---------- */
+.kurulum{max-width:76rem;margin:0 auto;padding:1.75rem 1.25rem 4rem}
+.kurulum>header{margin-bottom:1.5rem}
+h1{font-size:1.9rem;line-height:1.15;margin:0 0 .3rem;letter-spacing:-.01em}
+.kurulum>header p{margin:0;color:var(--soluk);max-width:60ch}
+.duzen{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:1.5rem;align-items:start}
+.sag{position:sticky;top:1.25rem}
+fieldset{border:0;margin:0 0 1rem;padding:1.15rem 1.25rem 1.25rem;background:var(--panel);border-radius:8px;min-width:0}
+legend{float:left;width:100%;font-weight:700;font-size:1.1rem;margin-bottom:.75rem;padding:0}
+legend+*{clear:both}
+.secenek{display:grid;grid-template-columns:auto 1fr;gap:.1rem .7rem;padding:.7rem .8rem;border:1px solid var(--cizgi);border-radius:6px;margin-bottom:.5rem;cursor:pointer}
+.secenek:has(input:checked){border-color:var(--perde);box-shadow:inset 0 0 0 1px var(--perde)}
+.secenek input{accent-color:var(--perde);margin:.3rem 0 0;grid-row:span 2}
+.secenek b{display:block}
+.secenek span{color:var(--soluk);font-size:.93rem}
+label.alan{display:block;margin-top:.9rem;font-weight:700;font-size:.95rem}
+input[type=text],input[type=password],select,textarea{display:block;width:100%;margin-top:.3rem;padding:.6rem .7rem;font-weight:400;background:#fff;border:1px solid var(--soluk);border-radius:6px}
+textarea{resize:vertical;min-height:6.5rem}
+.not{color:var(--soluk);font-size:.9rem;margin:.4rem 0 0}
+.not a{color:var(--perde)}
+.kutucuk{display:flex;gap:.55rem;align-items:flex-start;margin-top:.8rem;cursor:pointer}
+.kutucuk input{accent-color:var(--perde);margin-top:.3rem}
+.ikili{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem}
+input[type=range]{width:100%;accent-color:var(--perde);margin:.5rem 0 0}
+.dugme{border:1px solid var(--soluk);background:#fff;border-radius:6px;padding:.6rem 1rem;cursor:pointer}
+.dugme:hover{border-color:var(--yazi)}
+.ana{display:block;width:100%;background:var(--perde);border-color:var(--perde);color:#fff;font-weight:700;font-size:1.15rem;padding:.9rem}
+.ana:hover{background:var(--perde-koyu);border-color:var(--perde-koyu)}
+.ana:disabled{opacity:.6;cursor:progress}
+.sag .dugme+.dugme{margin-top:.6rem}
+.olcer{height:12px;background:var(--zemin);border-radius:6px;overflow:hidden;margin-top:.8rem}
+.olcer i{display:block;height:100%;width:100%;background:var(--iyi);transform-origin:left;transform:scaleX(0)}
+.mesaj{margin:.8rem 0 0;padding:.7rem .9rem;border-radius:6px;background:#f7e3e5;color:#5f0f1d}
+.mesaj.bilgi{background:#dfeae4;color:#12402a}
+
+/* ---------- Perde (önizleme ve canlı ekran aynı bileşen) ---------- */
+.perde{--zem:#000;--yaz:#fff;container-type:size;position:relative;background:var(--zem);color:var(--yaz);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.perde[data-renk=sari]{--yaz:#ffe04a}
+.perde[data-renk=acik]{--zem:#fff;--yaz:#000}
+.perde[data-yer=orta]{justify-content:center}
+.pencere{--satir:1.28;font-size:calc(var(--punto,9)*1cqh);line-height:var(--satir);height:calc(var(--adet,3)*var(--satir)*1em);margin:4cqh 5cqw;flex:none;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;font-weight:700}
+.pencere p{margin:0;flex:none;overflow-wrap:break-word}
+.pencere .gecici{opacity:.72}
+.kaynak{font-size:3.4cqh;line-height:1.35;height:2.7em;margin:0 5cqw 3cqh;flex:none;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;opacity:.75}
+.kaynak p{margin:0;flex:none}
+#onizleme{aspect-ratio:16/9;border-radius:8px;margin-bottom:.8rem}
+#canli{position:fixed;inset:0;z-index:5}
+#canli.sakin{cursor:none}
+
+.cubuk{position:absolute;top:0;left:0;right:0;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.8rem 1rem;background:#1b211fF2;color:#fff;transition:opacity .2s}
+.sakin .cubuk:not(:focus-within){opacity:0;pointer-events:none}
+.cubuk button{background:#2f3835;border:1px solid #5b6863;color:#fff;border-radius:6px;padding:.45rem .8rem;cursor:pointer}
+.cubuk button:hover{background:#414c48}
+.cubuk :focus-visible{outline-color:#fff}
+.cubuk .bitir{background:var(--perde);border-color:var(--perde);margin-left:auto}
+.durum{display:flex;align-items:center;gap:.5rem;min-width:11rem}
+.durum::before{content:"";width:.7rem;height:.7rem;border-radius:50%;background:#e0a030;flex:none}
+.durum[data-hal=iyi]::before{background:#41c886}
+.durum[data-hal=kotu]::before{background:#ff6b78}
+.cubuk .olcer{width:6rem;margin:0;background:#3a4541}
+/* Sorun olunca salonu rahatsız etmeyen küçük köşe uyarısı */
+.kose{position:absolute;right:1rem;top:1rem;font-size:1rem;background:#1b211f;color:#ffd58a;padding:.35rem .7rem;border-radius:6px;max-width:70vw}
+#canli:not(.sakin) .kose{top:auto;bottom:1rem}
+
+@media (max-width:56rem){
+  .duzen{grid-template-columns:minmax(0,1fr)}
+  .sag{position:static;order:-1}
+  .ikili{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="kurulum" id="kurulum">
+  <header>
+    <h1>Salon Canlı Çeviri</h1>
+    <p>Konuşmacı İngilizce konuşur, perdede Türkçesi yazar. Ayarları yap, bu pencereyi projeksiyona taşı, başlat.</p>
+  </header>
+
+  <div class="duzen">
+    <form id="form" autocomplete="off">
+      <fieldset>
+        <legend>Çeviriyi kim yapsın?</legend>
+        <label class="secenek"><input type="radio" name="motor" value="chrome" checked>
+          <b>Chrome (ücretsiz, anahtarsız)</b><span>Bilgisayarda Chrome 138 ve üstü gerekir. Denemek ve yedek için.</span></label>
+        <label class="secenek"><input type="radio" name="motor" value="soniox">
+          <b>Soniox (etkinlik günü için)</b><span>Saati yaklaşık 0,18 dolar. API anahtarı gerekir.</span></label>
+        <label class="secenek"><input type="radio" name="motor" value="gemini">
+          <b>Gemini Live Translate</b><span>Ücretsiz katmanı var, limitli. API anahtarı gerekir.</span></label>
+
+        <div id="anahtarAlani" hidden>
+          <label class="alan" for="anahtar">API anahtarı</label>
+          <input type="password" id="anahtar" spellcheck="false" autocomplete="off">
+          <p class="not" id="anahtarNot"></p>
+          <p class="not">Anahtar yalnızca bu sekmede tutulur, sekme kapanınca silinir. Ortak bilgisayarda işin bitince sekmeyi kapat.</p>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Ses nereden gelsin?</legend>
+        <label class="alan" for="mikrofon" style="margin-top:0">Mikrofon ya da mikser girişi</label>
+        <select id="mikrofon"><option value="">Varsayılan mikrofon</option></select>
+        <div class="olcer" aria-hidden="true"><i id="olcer1"></i></div>
+        <p class="not" id="sesNot">Sesi test edince cihaz adları listelenir. Konuşurken çubuk oynamalı.</p>
+        <button type="button" class="dugme" id="sesTest" style="margin-top:.7rem">Sesi test et</button>
+        <label class="kutucuk"><input type="checkbox" id="gurultu"><span>Gürültü azaltma. Laptop mikrofonunda aç, mikserden gelen temiz seste kapalı tut.</span></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Perdede nasıl görünsün?</legend>
+        <div class="ikili">
+          <label class="alan" style="margin-top:0">Yazı boyutu <output id="puntoYaz"></output>
+            <input type="range" id="punto" min="5" max="16" step="0.5" value="9"></label>
+          <label class="alan" style="margin-top:0">Satır sayısı <output id="adetYaz"></output>
+            <input type="range" id="adet" min="2" max="6" step="1" value="3"></label>
+          <label class="alan" for="renk">Renk
+            <select id="renk"><option value="koyu">Siyah üstüne beyaz</option><option value="sari">Siyah üstüne sarı</option><option value="acik">Beyaz üstüne siyah</option></select></label>
+          <label class="alan" for="yer">Yazının yeri
+            <select id="yer"><option value="alt">Altta</option><option value="orta">Ortada</option></select></label>
+        </div>
+        <label class="kutucuk"><input type="checkbox" id="kaynakGoster"><span>İngilizcesini de küçük yaz</span></label>
+      </fieldset>
+
+      <fieldset id="terimAlani">
+        <legend>Özel isimler ve terimler</legend>
+        <label class="alan" for="konu" style="margin-top:0">Konuşmanın konusu</label>
+        <input type="text" id="konu" placeholder="Örnek: sağlıkta yapay zekâ konferansı">
+        <label class="alan" for="terimler">Her satıra bir tane</label>
+        <textarea id="terimler" placeholder="Diyarbakır&#10;deep learning = derin öğrenme"></textarea>
+        <p class="not" id="terimNot"></p>
+      </fieldset>
+    </form>
+
+    <div class="sag">
+      <div class="perde" id="onizleme" role="img" aria-label="Perde önizlemesi">
+        <div class="pencere"><p>Bugün burada olduğunuz için hepinize teşekkür ederim. Birazdan bu salonda konuşulan her cümleyi Türkçe okuyabileceksiniz.</p></div>
+        <div class="kaynak"><p>Thank you all for being here today. In a moment you will be able to read every sentence.</p></div>
+      </div>
+      <button type="button" class="dugme ana" id="baslat">Çeviriyi başlat</button>
+      <button type="button" class="dugme" id="ornek" style="width:100%">Örnek altyazıyla perdeyi dene</button>
+      <p class="mesaj" id="mesaj" role="alert" hidden></p>
+      <p class="not" style="margin-top:.9rem">Canlı ekranda kısayollar: <b>F</b> tam ekran, <b>Boşluk</b> duraklat, <b>+ / −</b> yazı boyutu, <b>T</b> perdeyi temizle. Fareyi oynatınca düğmeler çıkar.</p>
+      <button type="button" class="dugme" id="indir" style="width:100%" hidden>Son konuşmanın metnini indir</button>
+    </div>
+  </div>
+</div>
+
+<div class="perde" id="canli" hidden>
+  <div class="cubuk" id="cubuk">
+    <span class="durum" id="durum" role="status">Hazırlanıyor</span>
+    <div class="olcer" aria-hidden="true"><i id="olcer2"></i></div>
+    <button type="button" id="duraklat">Duraklat</button>
+    <button type="button" id="kucult" aria-label="Yazıyı küçült">A−</button>
+    <button type="button" id="buyut" aria-label="Yazıyı büyüt">A+</button>
+    <button type="button" id="temizle">Temizle</button>
+    <button type="button" id="tam">Tam ekran</button>
+    <button type="button" class="bitir" id="bitir">Bitir</button>
+  </div>
+  <div class="kose" id="kose" hidden></div>
+  <div class="pencere" id="akis" lang="tr"></div>
+  <div class="kaynak" id="kaynakAkis" lang="en"><p></p></div>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const bekle = ms => new Promise(r => setTimeout(r, ms));
+
+const SONIOX_URL = "wss://stt-rt.soniox.com/transcribe-websocket";
+const SONIOX_MODEL = "stt-rt-v6";
+const GEMINI_URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
+const GEMINI_MODEL = "models/gemini-3.5-live-translate-preview";
+const HIZ = 16000;                 // örnekleme hızı
+const TAMPON_SINIRI = 150;         // kopukluk sırasında saklanan ses: 150 x 100 ms = 15 sn
+
+/* ================= Ayarlar ================= */
+const depo = {
+  al(d, k){ try { return d.getItem(k); } catch { return null; } },
+  koy(d, k, v){ try { d.setItem(k, v); } catch {} }
+};
+const alanlar = ["mikrofon","punto","adet","renk","yer","konu","terimler"];
+const kutular = ["gurultu","kaynakGoster"];
+const motorSec = () => document.querySelector("input[name=motor]:checked").value;
+
+function ayarlariYukle(){
+  let a = {};
+  try { a = JSON.parse(depo.al(localStorage, "salon-ayar") || "{}") || {}; } catch {}
+  for (const k of alanlar) if (a[k] != null && k !== "mikrofon") $(k).value = a[k];
+  for (const k of kutular) $(k).checked = !!a[k];
+  const r = document.querySelector(`input[name=motor][value="${["chrome","soniox","gemini"].includes(a.motor) ? a.motor : "chrome"}"]`);
+  r.checked = true;
+  return a.mikrofon || "";
+}
+function ayarlariKaydet(){
+  const a = { motor: motorSec() };
+  for (const k of alanlar) a[k] = $(k).value;
+  for (const k of kutular) a[k] = $(k).checked;
+  depo.koy(localStorage, "salon-ayar", JSON.stringify(a));   // API anahtarı bilerek burada yok
+}
+function gorunumUygula(){
+  for (const p of [$("onizleme"), $("canli")]) {
+    p.style.setProperty("--punto", $("punto").value);
+    p.style.setProperty("--adet", $("adet").value);
+    p.dataset.renk = $("renk").value;
+    p.dataset.yer = $("yer").value;
+    p.querySelector(".kaynak").hidden = !$("kaynakGoster").checked;
+  }
+  $("puntoYaz").textContent = $("punto").value.replace(".", ",");
+  $("adetYaz").textContent = $("adet").value;
+}
+function motorUygula(){
+  const m = motorSec();
+  $("anahtarAlani").hidden = m === "chrome";
+  $("anahtar").value = depo.al(sessionStorage, "anahtar-" + m) || "";
+  $("anahtarNot").innerHTML = m === "soniox"
+    ? 'Anahtarı <a href="https://console.soniox.com" target="_blank" rel="noopener">console.soniox.com</a> adresinden al.'
+    : 'Anahtarı <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> adresinden al.';
+  $("terimNot").textContent = m === "soniox"
+    ? "Konuşmacı adlarını ve teknik terimleri yaz. Çevirisini sabitlemek için eşittir kullan."
+    : "Bu bölüm yalnızca Soniox ile çalışır.";
+  for (const k of ["konu","terimler"]) $(k).disabled = m !== "soniox";
+}
+function mesaj(metin, bilgi){
+  $("mesaj").hidden = !metin;
+  $("mesaj").textContent = metin || "";
+  $("mesaj").classList.toggle("bilgi", !!bilgi);
+}
+
+/* ================= Ses ================= */
+const ISLEYICI = `
+class Parcala extends AudioWorkletProcessor{
+  constructor(){super();this.b=new Int16Array(1600);this.n=0;this.t=0}
+  process(g){
+    const k=g[0]; if(!k||!k[0])return true;
+    const u=k[0].length,c=k.length;
+    for(let i=0;i<u;i++){
+      let v=0; for(let j=0;j<c;j++)v+=k[j][i]; v/=c;      // kanalları tek kanala indir
+      v=Math.max(-1,Math.min(1,v)); this.t+=v*v;
+      this.b[this.n++]=v<0?v*32768:v*32767;
+      if(this.n===1600){
+        const p=this.b; this.port.postMessage({p:p.buffer,s:Math.sqrt(this.t/1600)},[p.buffer]);
+        this.b=new Int16Array(1600);this.n=0;this.t=0;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor("parcala",Parcala);`;
+
+class Ses {
+  constructor(){ this.parca = null; this.koptu = null; }
+  async ac(){
+    const cihaz = $("mikrofon").value;
+    this.akis = await navigator.mediaDevices.getUserMedia({ audio: {
+      deviceId: cihaz ? { exact: cihaz } : undefined,
+      echoCancellation: false,
+      noiseSuppression: $("gurultu").checked,
+      autoGainControl: true
+    }});
+    this.ctx = new AudioContext({ sampleRate: HIZ });
+    const url = URL.createObjectURL(new Blob([ISLEYICI], { type: "text/javascript" }));
+    try { await this.ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+    await this.ctx.resume();
+    this.dugum = new AudioWorkletNode(this.ctx, "parcala", { numberOfOutputs: 0 });
+    this.ctx.createMediaStreamSource(this.akis).connect(this.dugum);
+    this.dugum.port.onmessage = e => {
+      olc(e.data.s);
+      if (this.parca) this.parca(e.data.p);
+    };
+    this.akis.getAudioTracks()[0].onended = () => this.koptu && this.koptu();
+    cihazlariListele();
+  }
+  kapat(){
+    if (this.akis) this.akis.getTracks().forEach(t => { t.onended = null; t.stop(); });
+    if (this.ctx && this.ctx.state !== "closed") this.ctx.close();
+    olc(0);
+  }
+}
+function olc(s){
+  // -60 dB ile 0 dB arasını çubuğa yay
+  const o = s > 0 ? Math.max(0, Math.min(1, (20 * Math.log10(s) + 60) / 60)) : 0;
+  $("olcer1").style.transform = $("olcer2").style.transform = `scaleX(${o})`;
+}
+let istenenMik = "";
+async function cihazlariListele(){
+  if (!navigator.mediaDevices) return;
+  const l = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput" && d.deviceId && d.label);
+  if (!l.length) return;
+  const secili = $("mikrofon").value || istenenMik;
+  $("mikrofon").replaceChildren(new Option("Varsayılan mikrofon", ""), ...l.filter(d => d.deviceId !== "default").map(d => new Option(d.label, d.deviceId)));
+  if ([...$("mikrofon").options].some(o => o.value === secili)) $("mikrofon").value = secili;
+}
+function sesHatasi(e){
+  if (e.name === "NotAllowedError") return "Mikrofon izni verilmedi. Adres çubuğundaki simgeden mikrofona izin ver, sonra tekrar dene.";
+  if (e.name === "NotFoundError" || e.name === "OverconstrainedError") return "Seçili mikrofon bulunamadı. Kabloyu kontrol et ya da listeden başka bir cihaz seç.";
+  if (e.name === "NotReadableError") return "Mikrofonu başka bir program kullanıyor. O programı kapatıp tekrar dene.";
+  return "Ses açılamadı: " + e.message;
+}
+
+/* ================= Perdedeki yazı ================= */
+class Yazi {
+  constructor(){ this.kayit = []; this.temizle(); }
+  temizle(){
+    $("akis").replaceChildren();
+    $("kaynakAkis").firstElementChild.textContent = "";
+    this.kaynakKesin = "";
+    this.yeniParagraf();
+  }
+  yeniParagraf(){
+    const p = document.createElement("p");
+    this.kesin = document.createElement("span");
+    this.gecici = document.createElement("span");
+    this.gecici.className = "gecici";
+    p.append(this.kesin, this.gecici);
+    $("akis").append(p);
+    while ($("akis").children.length > 8) $("akis").firstElementChild.remove();
+  }
+  ekle(metin){
+    if (!metin) return;
+    if (!this.kesin.textContent) metin = metin.replace(/^\s+/, "");
+    if (!metin) return;
+    this.kesin.textContent += metin;
+    const son = this.kayit[this.kayit.length - 1];
+    if (son && !son.bitti) son.tr += metin; else this.kayit.push({ an: new Date(), tr: metin, bitti: false });
+    // Uzun paragrafı cümle sonunda böl: eski yazı yerinden oynamadan yukarı kayar.
+    if (this.kesin.textContent.length > 160 && /[.!?…]["”’)]?\s*$/.test(this.kesin.textContent)) this.bol();
+  }
+  ara(metin){
+    this.gecici.textContent = this.kesin.textContent ? metin : metin.replace(/^\s+/, "");
+  }
+  bol(){
+    if (!this.kesin.textContent.trim()) return;
+    const g = this.gecici.textContent;
+    this.gecici.textContent = "";
+    const son = this.kayit[this.kayit.length - 1];
+    if (son) son.bitti = true;
+    this.yeniParagraf();
+    this.ara(g);
+  }
+  araKesinlestir(){          // bağlantı koparsa yarım kalan yazı kaybolmasın
+    const g = this.gecici.textContent;
+    this.gecici.textContent = "";
+    if (g) this.ekle(g + " ");
+  }
+  kaynak(kesin, ara){
+    this.kaynakKesin = (this.kaynakKesin + (kesin || "")).slice(-600);
+    $("kaynakAkis").firstElementChild.textContent = this.kaynakKesin + (ara || "");
+  }
+  metin(){
+    return this.kayit.filter(k => k.tr.trim()).map(k => `[${k.an.toLocaleTimeString("tr-TR")}] ${k.tr.trim()}`).join("\r\n\r\n");
+  }
+}
+
+/* ================= Çeviri motorları ================= */
+class SoketMotoru {
+  constructor(yazi, bildir, olumcul){
+    Object.assign(this, { yazi, bildir, olumcul, tampon: [], hazir: false, deneme: 0, durdu: false });
+    this.cevrimdisi = () => this.yenidenBaglan("İnternet koptu");
+    addEventListener("offline", this.cevrimdisi);
+  }
+  basla(){ this.baglan(); }
+  baglan(){
+    if (this.durdu) return;
+    this.hazir = false;
+    let ws;
+    try { ws = this.soketAc(); }
+    catch { return this.bitir("API anahtarında geçersiz karakter var. Anahtarı yeniden kopyala."); }
+    this.ws = ws;
+    ws.binaryType = "arraybuffer";
+    this.sure = setTimeout(() => this.yenidenBaglan("Sunucu yanıt vermiyor"), 12000);
+    ws.onopen = () => this.acildi();
+    ws.onmessage = e => {
+      let v;
+      try { v = JSON.parse(typeof e.data === "string" ? e.data : new TextDecoder().decode(e.data)); } catch { return; }
+      this.geldi(v);
+    };
+    ws.onclose = e => this.kapandi(e);
+  }
+  hazirOldu(){
+    clearTimeout(this.sure);
+    this.hazir = true;
+    this.bildir("iyi", "Yayında");
+    for (const p of this.tampon.splice(0)) this.yolla(p);
+  }
+  besle(p){
+    if (this.durdu) return;
+    if (this.hazir && this.ws.readyState === 1) {
+      // 10 saniyelik ses birikti ve gitmiyorsa bağlantı ölüdür
+      if (this.ws.bufferedAmount > HIZ * 2 * 10) this.yenidenBaglan("İnternet yavaşladı");
+      else return this.yolla(p);
+    }
+    this.tampon.push(p);
+    if (this.tampon.length > TAMPON_SINIRI) this.tampon.shift();
+  }
+  kapandi(e){ this.yenidenBaglan("Bağlantı koptu"); }
+  yenidenBaglan(neden){
+    if (this.durdu || this.bekliyor) return;
+    this.birak();
+    this.yazi.araKesinlestir();
+    const ms = Math.min(300 * 2 ** this.deneme++, 5000);
+    this.bildir("bekle", neden + ", yeniden bağlanıyor");
+    this.bekliyor = setTimeout(() => { this.bekliyor = 0; this.baglan(); }, ms);
+  }
+  birak(){
+    clearTimeout(this.sure);
+    this.hazir = false;
+    if (this.ws) {
+      this.ws.onopen = this.ws.onmessage = this.ws.onclose = null;
+      try { this.ws.close(); } catch {}
+    }
+  }
+  bitir(neden){ this.dur(); this.olumcul(neden); }
+  dur(){
+    this.durdu = true;
+    clearTimeout(this.bekliyor);
+    removeEventListener("offline", this.cevrimdisi);
+    this.birak();
+  }
+}
+
+class Soniox extends SoketMotoru {
+  soketAc(){ return new WebSocket(SONIOX_URL, ["soniox-api-key", this.anahtar]); }
+  acildi(){
+    this.ws.send(JSON.stringify({
+      model: SONIOX_MODEL,
+      audio_format: "pcm_s16le", sample_rate: HIZ, num_channels: 1,
+      language_hints: ["en", "tr"],
+      enable_language_identification: true,
+      enable_endpoint_detection: true,
+      translation: { type: "one_way", target_language: "tr" },
+      ...this.baglam()
+    }));
+    this.hazirOldu();
+  }
+  baglam(){
+    const c = {}, terms = [], ceviriler = [];
+    if ($("konu").value.trim()) c.general = [{ key: "topic", value: $("konu").value.trim() }];
+    for (const s of $("terimler").value.split("\n")) {
+      const [k, ...h] = s.split("=");
+      if (!k.trim()) continue;
+      terms.push(k.trim());
+      if (h.join("=").trim()) ceviriler.push({ source: k.trim(), target: h.join("=").trim() });
+    }
+    if (terms.length) c.terms = terms;
+    if (ceviriler.length) c.translation_terms = ceviriler;
+    return Object.keys(c).length ? { context: c } : {};
+  }
+  yolla(p){ this.ws.send(p); }
+  geldi(v){
+    if (v.error_code) {
+      const k = v.error_code;
+      if (k === 401 || k === 403) return this.bitir("Soniox anahtarı kabul edilmedi. Anahtarı kontrol et.");
+      if (k === 402) return this.bitir("Soniox hesabında bakiye kalmamış. Bakiye yükle ya da Chrome seçeneğine geç.");
+      if (k === 400) return this.bitir("Soniox isteği reddetti: " + (v.error_message || k));
+      return this.yenidenBaglan(k === 429 ? "Soniox limiti doldu" : "Soniox bağlantıyı kapattı");
+    }
+    if (v.finished) return this.yenidenBaglan("Oturum bitti");
+    let ara = "", kAra = "", kKesin = "";
+    for (const t of v.tokens || []) {
+      if (t.text === "<end>" || t.text === "<fin>") { if (t.is_final) this.bolunecek = true; continue; }
+      if (t.translation_status === "original") {
+        if (t.is_final) kKesin += t.text; else kAra += t.text;
+      } else if (t.is_final) {
+        // Cümle molasından sonra gelen ilk yeni çeviri yeni satıra geçer
+        if (this.bolunecek && /[.!?…]\s*$/.test(this.yazi.kesin.textContent)) this.yazi.bol();
+        this.bolunecek = false;
+        this.yazi.ekle(t.text);
+      } else ara += t.text;
+    }
+    if (v.tokens && v.tokens.length) this.deneme = 0;
+    this.yazi.ara(ara);
+    this.yazi.kaynak(kKesin, kAra);
+  }
+}
+
+class Gemini extends SoketMotoru {
+  soketAc(){ return new WebSocket(GEMINI_URL + "?key=" + encodeURIComponent(this.anahtar)); }
+  acildi(){
+    this.ws.send(JSON.stringify({ setup: {
+      model: GEMINI_MODEL,
+      generationConfig: {
+        responseModalities: ["AUDIO"],
+        inputAudioTranscription: {}, outputAudioTranscription: {},
+        translationConfig: { targetLanguageCode: "tr", echoTargetLanguage: true }
+      }
+    }}));
+  }
+  yolla(p){
+    const b = new Uint8Array(p);
+    let s = "";
+    for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: btoa(s), mimeType: "audio/pcm;rate=" + HIZ } } }));
+  }
+  geldi(v){
+    if (v.setupComplete) return this.hazirOldu();
+    if (v.goAway) return this.yenidenBaglan("Oturum yenileniyor");   // Google bağlantıyı yaklaşık 10 dakikada bir kapatır
+    const s = v.serverContent;
+    if (!s) return;
+    this.deneme = 0;
+    // Çevrilmiş ses de gelir; perdede yalnızca yazı kullanıldığı için çalınmaz.
+    if (s.inputTranscription && s.inputTranscription.text) this.yazi.kaynak(s.inputTranscription.text, "");
+    if (s.outputTranscription && s.outputTranscription.text) this.yazi.ekle(s.outputTranscription.text);
+    if (s.turnComplete) this.yazi.bol();
+  }
+  kapandi(e){
+    const n = e.reason || "";
+    if (/api.?key|permission|unauthenticated/i.test(n)) return this.bitir("Gemini anahtarı kabul edilmedi. Anahtarı kontrol et.");
+    if (/quota|exhausted/i.test(n)) return this.yenidenBaglan("Gemini ücretsiz limiti doldu");
+    if (e.code === 1007) return this.bitir("Gemini isteği reddetti: " + n);
+    this.yenidenBaglan("Bağlantı koptu");
+  }
+}
+
+class ChromeMotoru {
+  constructor(yazi, bildir, olumcul){
+    Object.assign(this, { yazi, bildir, olumcul, durdu: false, sira: Promise.resolve(), surum: 0 });
+  }
+  /* Kullanıcı tıklaması hâlâ geçerliyken çağrılmalı */
+  static async hazirla(){
+    const secenek = { sourceLanguage: "en", targetLanguage: "tr" };
+    if (!(self.SpeechRecognition || self.webkitSpeechRecognition) || !("Translator" in self))
+      throw new Error("Bu tarayıcıda ücretsiz çeviri yok. Bilgisayarda güncel Google Chrome kullan ya da Soniox seç.");
+    return Translator.create({ ...secenek, monitor(m){
+      m.addEventListener("downloadprogress", e => mesaj(`Türkçe çeviri paketi iniyor: %${Math.round(e.loaded * 100)}. Bu yalnızca ilk seferde olur.`, true));
+    }}).catch(() => { throw new Error("Chrome'un İngilizce-Türkçe paketi bu bilgisayarda açılamadı. Chrome'u güncelle ya da Soniox seç."); });
+  }
+  basla(ses){
+    this.ses = ses;
+    const T = self.SpeechRecognition || self.webkitSpeechRecognition;
+    const r = this.r = new T();
+    r.lang = "en-US"; r.continuous = true; r.interimResults = true;
+    r.onstart = () => this.bildir("iyi", "Yayında");
+    r.onresult = e => {
+      let ara = "", kesin = "";
+      for (let i = e.resultIndex; i < e.results.length; i++)
+        if (e.results[i].isFinal) kesin += e.results[i][0].transcript; else ara += e.results[i][0].transcript;
+      this.sonAra = ara;
+      this.yazi.kaynak(kesin ? kesin.trim() + " " : "", ara);
+      if (kesin.trim()) {
+        this.surum++;
+        this.sira = this.sira.then(async () => {
+          const c = await this.cevirmen.translate(kesin.trim());
+          this.yazi.ara("");
+          this.yazi.ekle(c.trim() + " ");
+          this.yazi.bol();
+        }).catch(() => {});
+      }
+      if (ara.trim()) this.araCevir(ara.trim());
+    };
+    r.onerror = e => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") { this.dur(); this.olumcul("Mikrofon izni verilmedi ya da konuşma tanıma bu Chrome'da kapalı."); }
+      else if (e.error === "network") { this.agHatasi = true; this.bildir("bekle", "İnternet koptu, yeniden bağlanıyor"); }
+    };
+    r.onend = () => {            // Chrome dinlemeyi arada kendisi keser, hemen yeniden aç
+      if (this.durdu || this.duruyor) return;
+      const son = this.sonAra; this.sonAra = "";
+      if (son && son.trim()) this.sira = this.sira.then(() => this.yazi.araKesinlestir());
+      setTimeout(() => this.dinle(), this.agHatasi ? 1500 : 50);
+      this.agHatasi = false;
+    };
+    this.dinle();
+  }
+  dinle(){
+    if (this.durdu || this.duruyor) return;
+    const t = this.ses.akis.getAudioTracks()[0];
+    try { this.r.start(t); } catch { try { this.r.start(); } catch {} }
+  }
+  async araCevir(m){
+    this.bekleyen = m;
+    if (this.cevriliyor) return;
+    this.cevriliyor = true;
+    while (this.bekleyen) {
+      const b = this.bekleyen, s = this.surum;
+      this.bekleyen = "";
+      try {
+        const c = await this.cevirmen.translate(b);
+        if (s === this.surum && !this.durdu) this.yazi.ara(c);
+      } catch {}
+      await bekle(250);
+    }
+    this.cevriliyor = false;
+  }
+  besle(){}
+  duraklat(d){ this.duruyor = d; if (d) this.r.stop(); else setTimeout(() => this.dinle(), 200); }
+  dur(){ this.durdu = true; if (this.r) this.r.abort(); }
+}
+
+class Ornek {
+  constructor(yazi, bildir){ Object.assign(this, { yazi, bildir }); }
+  async basla(){
+    this.bildir("iyi", "Örnek altyazı");
+    const c = [
+      ["Good evening everyone, and welcome.", "Herkese iyi akşamlar, hoş geldiniz."],
+      ["What you see on this screen is a test caption.", "Bu ekranda gördüğünüz yazı bir deneme altyazısıdır."],
+      ["Please check that the people in the back row can read it comfortably.", "Lütfen en arka sıradakilerin bunu rahatça okuyabildiğini kontrol edin."],
+      ["If the letters look small, make them larger with the plus key.", "Harfler küçük görünüyorsa artı tuşuyla büyütün."],
+      ["Characters such as these must look right too.", "Şu harfler de düzgün görünmeli: ç, ğ, ı, İ, ö, ş, ü."]
+    ];
+    for (let i = 0; !this.durdu; i = (i + 1) % c.length) {
+      const [en, tr] = c[i], k = tr.split(" ");
+      for (let j = 1; j <= k.length && !this.durdu; j++) {
+        while (this.duruyor && !this.durdu) await bekle(150);
+        if (this.durdu) return;
+        this.yazi.ara(k.slice(0, j).join(" "));
+        await bekle(190);
+      }
+      if (this.durdu) return;
+      this.yazi.ara(""); this.yazi.ekle(tr + " "); this.yazi.kaynak(en + " ", "");
+      if (i % 2) this.yazi.bol();
+      await bekle(900);
+    }
+  }
+  besle(){}
+  duraklat(d){ this.duruyor = d; }
+  dur(){ this.durdu = true; }
+}
+
+/* ================= Oturum ================= */
+let oturum = null, testSesi = null, sonMetin = "";
+
+function testiKapat(){
+  if (!testSesi) return;
+  testSesi.kapat(); testSesi = null;
+  $("sesTest").textContent = "Sesi test et";
+}
+function bildir(hal, metin){
+  $("durum").dataset.hal = hal;
+  $("durum").textContent = metin;
+  $("kose").hidden = hal === "iyi";
+  $("kose").textContent = metin;
+}
+async function baslat(ornek){
+  if (oturum) return;
+  mesaj("");
+  ayarlariKaydet();
+  testiKapat();
+  const m = ornek ? "ornek" : motorSec();
+  const anahtar = $("anahtar").value.trim();
+  if ((m === "soniox" || m === "gemini") && !anahtar) { mesaj("Önce API anahtarını yaz."); $("anahtar").focus(); return; }
+  $("baslat").disabled = true;
+  let ses = null;
+  try {
+    let cevirmen;
+    if (m === "chrome") cevirmen = await ChromeMotoru.hazirla();
+    if (m !== "ornek") {
+      if (!navigator.mediaDevices) throw new Error("Mikrofon için sayfa https adresinden açılmalı.");
+      ses = new Ses();
+      try { await ses.ac(); } catch (e) { throw new Error(sesHatasi(e)); }
+    }
+    const yazi = new Yazi();
+    const Tur = { chrome: ChromeMotoru, soniox: Soniox, gemini: Gemini, ornek: Ornek }[m];
+    const motor = new Tur(yazi, bildir, neden => { bitir(); mesaj(neden); });
+    motor.anahtar = anahtar; motor.cevirmen = cevirmen;
+    oturum = { motor, ses, yazi, ornek: !!ornek, duruyor: false };
+    if (ses) sesiBagla(ses);
+    mesaj("");
+    $("duraklat").textContent = "Duraklat";
+    $("kurulum").hidden = true; $("canli").hidden = false;
+    bildir("bekle", "Bağlanıyor");
+    hareket();
+    motor.basla(ses);
+    uyanikTut();
+  } catch (e) {
+    if (ses) ses.kapat();
+    mesaj(e.message);
+  } finally { $("baslat").disabled = false; }
+}
+function sesiBagla(ses){
+  const o = oturum;
+  ses.parca = p => o.motor.besle(o.duruyor ? new ArrayBuffer(p.byteLength) : p);  // duraklatınca sessizlik gider, bağlantı açık kalır
+  ses.koptu = async () => {
+    ses.kapat();
+    while (oturum === o) {
+      bildir("kotu", "Mikrofon bağlantısı koptu, kabloyu kontrol et");
+      await bekle(1500);
+      if (oturum !== o) return;
+      const yeni = new Ses();
+      try {
+        await yeni.ac();
+        if (oturum !== o) return yeni.kapat();
+        o.ses = yeni; o.motor.ses = yeni;
+        sesiBagla(yeni);
+        bildir("iyi", "Yayında");
+        return;
+      } catch { yeni.kapat(); }
+    }
+  };
+}
+function bitir(){
+  if (!oturum) return;
+  const o = oturum; oturum = null;
+  o.motor.dur();
+  o.yazi.araKesinlestir();
+  if (o.ses) o.ses.kapat();
+  if (!o.ornek && o.yazi.metin()) { sonMetin = o.yazi.metin(); $("indir").hidden = false; }
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (kilit) { kilit.release().catch(() => {}); kilit = null; }
+  $("canli").hidden = true; $("kurulum").hidden = false;
+}
+function duraklat(){
+  if (!oturum) return;
+  const d = oturum.duruyor = !oturum.duruyor;
+  if (oturum.motor.duraklat) oturum.motor.duraklat(d);
+  $("duraklat").textContent = d ? "Devam et" : "Duraklat";
+  $("durum").textContent = d ? "Duraklatıldı" : "Yayında";
+  $("durum").dataset.hal = d ? "bekle" : "iyi";
+}
+function boyut(f){
+  $("punto").value = +$("punto").value + f;
+  gorunumUygula(); ayarlariKaydet();
+}
+function tamEkran(){
+  if (document.fullscreenElement) document.exitFullscreen(); else $("canli").requestFullscreen().catch(() => {});
+}
+let kilit = null;
+async function uyanikTut(){        // ekran etkinlik ortasında kararmasın
+  try { if (oturum && navigator.wakeLock) kilit = await navigator.wakeLock.request("screen"); } catch {}
+}
+let sakinSaat;
+function hareket(){
+  $("canli").classList.remove("sakin");
+  clearTimeout(sakinSaat);
+  sakinSaat = setTimeout(() => $("canli").classList.add("sakin"), 3000);
+}
+
+/* ================= Olaylar ================= */
+$("form").addEventListener("submit", e => e.preventDefault());
+$("form").addEventListener("input", e => {
+  if (e.target.id === "anahtar") return depo.koy(sessionStorage, "anahtar-" + motorSec(), $("anahtar").value.trim());
+  if (e.target.name === "motor") motorUygula();
+  gorunumUygula(); ayarlariKaydet();
+});
+$("mikrofon").addEventListener("change", () => { istenenMik = $("mikrofon").value; if (testSesi) { testiKapat(); $("sesTest").click(); } });
+$("sesTest").onclick = async () => {
+  if (testSesi) return testiKapat();
+  mesaj("");
+  if (!navigator.mediaDevices) return mesaj("Mikrofon için sayfa https adresinden açılmalı.");
+  const s = new Ses();
+  try { await s.ac(); testSesi = s; $("sesTest").textContent = "Testi durdur"; }
+  catch (e) { s.kapat(); mesaj(sesHatasi(e)); }
+};
+$("baslat").onclick = () => baslat(false);
+$("ornek").onclick = () => baslat(true);
+$("bitir").onclick = bitir;
+$("duraklat").onclick = duraklat;
+$("buyut").onclick = () => boyut(.5);
+$("kucult").onclick = () => boyut(-.5);
+$("temizle").onclick = () => oturum && oturum.yazi.temizle();
+$("tam").onclick = tamEkran;
+$("indir").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + sonMetin], { type: "text/plain;charset=utf-8" }));
+  a.download = `ceviri-${new Date().toLocaleDateString("sv-SE")}.txt`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$("canli").addEventListener("mousemove", hareket);
+$("canli").addEventListener("touchstart", hareket, { passive: true });
+addEventListener("keydown", e => {
+  if (!oturum || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === " " ) { if (e.target.tagName === "BUTTON") return; e.preventDefault(); duraklat(); }
+  else if (k === "f") tamEkran();
+  else if (k === "+" || k === "=") boyut(.5);
+  else if (k === "-") boyut(-.5);
+  else if (k === "t") oturum.yazi.temizle();
+  else if (k === "tab") hareket();
+});
+addEventListener("beforeunload", e => { if (oturum && !oturum.ornek) e.preventDefault(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && oturum) uyanikTut(); });
+if (navigator.mediaDevices) navigator.mediaDevices.addEventListener("devicechange", cihazlariListele);
+
+istenenMik = ayarlariYukle();
+motorUygula(); gorunumUygula(); cihazlariListele();
+</script>
+</body>
+</html>
