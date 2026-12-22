@@ -505,9 +505,9 @@ class Gemini extends SoketMotoru {
       model: GEMINI_MODEL,
       generationConfig: {
         responseModalities: ["AUDIO"],
-        inputAudioTranscription: {}, outputAudioTranscription: {},
         translationConfig: { targetLanguageCode: "tr", echoTargetLanguage: true }
-      }
+      },
+      inputAudioTranscription: {}, outputAudioTranscription: {}
     }}));
   }
   yolla(p){

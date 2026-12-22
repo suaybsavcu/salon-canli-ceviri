@@ -113,6 +113,9 @@ def test_gemini(sayfa):
             if "setup" in v:
                 tc = v["setup"]["generationConfig"]["translationConfig"]
                 assert tc["targetLanguageCode"] == "tr"
+                # Google bu alanları generationConfig içinde kabul etmiyor
+                assert "outputAudioTranscription" in v["setup"]
+                assert set(v["setup"]["generationConfig"]) == {"responseModalities", "translationConfig"}
                 ws.send(json.dumps({"setupComplete": {}}).encode())
             elif ilk[0]:
                 ilk[0] = False
